@@ -1,0 +1,169 @@
+--[[ Moonsec V3 Protection Example: 
+    Before sharing/distributing, 
+    run this finished script through https://moonsec.com/ 
+    or your Moonsec offline tool. 
+    Do NOT skip protection for public use!
+]]
+
+local Fluent = loadstring(game:HttpGet("https://raw.githubusercontent.com/Dvrknvss/Roblox-Fluent/main/source.lua"))()
+
+local win = Fluent:CreateWindow({
+    Title = "Bacon Hub",
+    SubTitle = "Fluent UI | All-in-One Blox Fruits",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(550, 550),
+    Image = "https://share.google/HaqfdO8WZF59aD9XY", -- Banner
+})
+
+local tab = win:AddTab({ Title = "Main" })
+
+local autoFarmToggle = false
+local autoQuestToggle = false
+local chosenMob = nil
+local mobList = {}
+local mobDropdown
+
+tab:AddLabel("Select a Mob to farm:")
+
+mobDropdown = tab:AddDropdown({
+    Title = "Mob List",
+    Values = {},
+    Multi = false,
+    Callback = function(selected)
+        chosenMob = selected
+    end,
+})
+
+tab:AddToggle({
+    Title = "Auto Farm",
+    Default = false,
+    Callback = function(state)
+        autoFarmToggle = state
+    end,
+})
+
+tab:AddToggle({
+    Title = "Auto Quest",
+    Default = false,
+    Callback = function(state)
+        autoQuestToggle = state
+    end,
+})
+
+tab:AddButton({
+    Title = "Teleport to Mob",
+    Callback = function()
+        if not chosenMob then
+            Fluent:Notify({ Title = "Error", Content = "No mob selected." })
+            return
+        end
+        local nearest, dist = nil, math.huge
+        local root = game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        for _, mob in pairs(game:GetService("Workspace").Enemies:GetChildren()) do
+            if mob.Name == chosenMob and mob:FindFirstChild("HumanoidRootPart") and mob.Humanoid.Health > 0 then
+                local d = (root.Position - mob.HumanoidRootPart.Position).Magnitude
+                if d < dist then dist, nearest = d, mob end
+            end
+        end
+        if nearest then
+            root.CFrame = nearest.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+            Fluent:Notify({ Title = "Teleport", Content = "Teleported to: " .. chosenMob })
+        else
+            Fluent:Notify({ Title = "Error", Content = "No alive mob found!" })
+        end
+    end,
+})
+
+tab:AddLabel("Fruit Notifier is always ON!")
+
+-- Dynamic mob list refresh
+local function refreshMobList()
+    mobList = {}
+    for _, mob in pairs(game:GetService("Workspace").Enemies:GetChildren()) do
+        if mob.Name and not table.find(mobList, mob.Name) then
+            table.insert(mobList, mob.Name)
+        end
+    end
+    mobDropdown:SetValues(mobList)
+end
+refreshMobList()
+spawn(function()
+    while true do
+        refreshMobList()
+        wait(10)
+    end
+end)
+
+-- Fruit notifier loop
+spawn(function()
+    while true do
+        for _, obj in pairs(game:GetService("Workspace"):GetChildren()) do
+            if obj:IsA("Tool") and obj.Parent == game:GetService("Workspace") then
+                Fluent:Notify({
+                    Title = "Fruit Spawned!",
+                    Content = obj.Name .. " just spawned!"
+                })
+            end
+        end
+        wait(10)
+    end
+end)
+
+-- Auto Farm logic (Redz Hub style)
+function autoFarm()
+    local player = game.Players.LocalPlayer
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root or not chosenMob then return end
+
+    local nearest, dist = nil, math.huge
+    for _, mob in pairs(game:GetService("Workspace").Enemies:GetChildren()) do
+        if mob.Name == chosenMob and mob:FindFirstChild("HumanoidRootPart") and mob.Humanoid.Health > 0 then
+            local d = (root.Position - mob.HumanoidRootPart.Position).Magnitude
+            if d < dist then dist, nearest = d, mob end
+        end
+    end
+    if nearest then
+        root.CFrame = nearest.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+        local tool = player.Backpack:FindFirstChildOfClass("Tool") or character:FindFirstChildOfClass("Tool")
+        if tool then tool:Activate() end
+    end
+end
+
+-- Auto Quest logic
+function autoQuest()
+    local player = game.Players.LocalPlayer
+    local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local nearest, dist = nil, math.huge
+    if game:GetService("Workspace"):FindFirstChild("NPCs") then
+        for _, npc in pairs(game:GetService("Workspace").NPCs:GetChildren()) do
+            if npc.Name:find("Quest") and npc:FindFirstChild("HumanoidRootPart") then
+                local d = (root.Position - npc.HumanoidRootPart.Position).Magnitude
+                if d < dist then dist, nearest = d, npc end
+            end
+        end
+    end
+    if nearest then
+        root.CFrame = nearest.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+        Fluent:Notify({ Title = "Quest", Content = "Teleported to quest NPC: " .. nearest.Name })
+    end
+end
+
+-- Continuous logic execution
+spawn(function()
+    while true do
+        if autoFarmToggle then pcall(autoFarm) end
+        wait(0.5)
+    end
+end)
+
+spawn(function()
+    while true do
+        if autoQuestToggle then pcall(autoQuest); wait(4) end
+        wait(0.5)
+    end
+end)
+
+-- END OF BACON HUB SCRIPT
